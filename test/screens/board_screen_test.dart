@@ -59,6 +59,54 @@ void main() {
       expect(find.text('2'), findsWidgets);
     });
 
+    testWidgets('permite seleccionar el área 12 y volver al área 11', (tester) async {
+      await tester.pumpWidget(buildTestable(initialState: const BoardState(shipArea: 11)));
+      final next = find.widgetWithText(IconButton, '>');
+
+      await tester.tap(next);
+      await tester.pump();
+      expect(find.text('12'), findsOneWidget);
+      expect(tester.widget<IconButton>(next).onPressed, isNull);
+
+      await tester.tap(find.widgetWithText(IconButton, '<'));
+      await tester.pump();
+      expect(find.text('11'), findsOneWidget);
+    });
+
+    testWidgets('permite elegir el área 12 directamente desde el selector', (tester) async {
+      await tester.pumpWidget(buildTestable());
+      await tester.tap(find.byTooltip('Elegir área'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Área 12'));
+      await tester.tap(find.text('Área 12'));
+      await tester.pumpAndSettle();
+      expect(find.text('12'), findsOneWidget);
+      expect(find.text('del área 12'), findsOneWidget);
+    });
+
+    testWidgets('la nave cruza del área 11 a la 12', (tester) async {
+      BoardState? lastState;
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: BoardScreen(
+            initialState: const BoardState(shipArea: 11, shipRow: 3, shipCol: 6),
+            onChanged: (state) => lastState = state,
+          ),
+        ),
+      ));
+
+      await tester.tap(find.byIcon(Icons.arrow_right));
+      await tester.pump();
+      expect(lastState!.shipArea, 12);
+      expect(lastState!.shipCol, 1);
+      expect(find.text('12'), findsOneWidget);
+
+      await tester.tap(find.byIcon(Icons.arrow_left));
+      await tester.pump();
+      expect(lastState!.shipArea, 11);
+      expect(lastState!.shipCol, 6);
+    });
+
     testWidgets('al pulsar celda vacía aparece diálogo de edición con selector de tipo', (tester) async {
       await tester.pumpWidget(buildTestable());
 
@@ -245,6 +293,56 @@ void main() {
       ));
 
       expect(find.text('Alta'), findsOneWidget);
+    });
+
+    testWidgets('conserva la densidad de cada área al navegar y editar otra', (tester) async {
+      BoardState? lastState;
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: BoardScreen(
+            initialState: const BoardState(
+              shipArea: 10,
+              areaDensity: {10: AreaDensity.high, 11: AreaDensity.low},
+            ),
+            onChanged: (state) => lastState = state,
+          ),
+        ),
+      ));
+
+      final next = find.widgetWithText(IconButton, '>');
+      final previous = find.widgetWithText(IconButton, '<');
+      expect(find.text('Alta'), findsOneWidget);
+      await tester.tap(next);
+      await tester.pump();
+      expect(find.text('Baja'), findsOneWidget);
+      await tester.tap(next);
+      await tester.pump();
+      expect(find.text('Alta'), findsNothing);
+      expect(find.text('Baja'), findsNothing);
+      expect(lastState, isNull);
+
+      await tester.tap(find.byKey(const ValueKey('areaDensitySelector')));
+      await tester.pumpAndSettle();
+      expect(find.text('Densidad área 12'), findsOneWidget);
+      await tester.tap(find.text('Media (5-9)'));
+      await tester.pumpAndSettle();
+      expect(lastState!.areaDensity, {
+        10: AreaDensity.high,
+        11: AreaDensity.low,
+        12: AreaDensity.medium,
+      });
+
+      await tester.tap(previous);
+      await tester.pump();
+      expect(find.text('Baja'), findsOneWidget);
+      await tester.tap(previous);
+      await tester.pump();
+      expect(find.text('Alta'), findsOneWidget);
+      await tester.tap(next);
+      await tester.pump();
+      await tester.tap(next);
+      await tester.pump();
+      expect(find.text('Media'), findsOneWidget);
     });
 
     testWidgets('muestra sección UBICACIÓN DE LA NAVE', (tester) async {

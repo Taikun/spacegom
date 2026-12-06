@@ -32,6 +32,7 @@ class BoardScreen extends StatefulWidget {
 }
 
 class _BoardScreenState extends State<BoardScreen> with AutomaticKeepAliveClientMixin {
+  static const int _maxArea = 12;
   late int _shipArea;
   late int _shipRow;
   late int _shipCol;
@@ -153,17 +154,14 @@ class _BoardScreenState extends State<BoardScreen> with AutomaticKeepAliveClient
   }
 
   Widget _buildTopBar() {
-    return Row(
+    return Column(
       children: [
-        _buildDateField(),
-
-        const SizedBox(width: 4),
-
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [_buildDateField(), _buildAreaSelector()],
+        ),
+        const SizedBox(height: 6),
         _buildDensityChip(),
-
-        const Spacer(),
-
-        _buildAreaSelector(),
       ],
     );
   }
@@ -204,33 +202,23 @@ class _BoardScreenState extends State<BoardScreen> with AutomaticKeepAliveClient
     };
 
     return Row(
-      mainAxisSize: MainAxisSize.min,
       children: [
-        GestureDetector(
-          onTap: _showDensityDialog,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-            decoration: BoxDecoration(
-              border: Border.all(color: const Color(0xFF30363D)),
-              borderRadius: BorderRadius.circular(6),
-            ),
-            child: Column(
-              children: [
-                const Text(
-                  'DENSIDAD',
-                  style: TextStyle(fontSize: 8, fontWeight: FontWeight.bold, color: Color(0xFF8B949E)),
-                ),
-
-                Text(
-                  label,
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-                ),
-              ],
-            ),
+        const Text('DENSIDAD', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF8B949E))),
+        const SizedBox(width: 6),
+        Text('del área $_viewingArea', style: const TextStyle(fontSize: 12)),
+        const Spacer(),
+        TextButton(
+          key: const ValueKey('areaDensitySelector'),
+          onPressed: _showDensityDialog,
+          style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [Text(label), const Icon(Icons.expand_more, size: 18)],
           ),
         ),
 
         IconButton(
+          tooltip: 'Ficha del área $_viewingArea',
           onPressed: () => widget.onOpenAreaSheet?.call(_viewingArea),
           icon: const Icon(Icons.description_outlined, size: 18, color: Color(0xFF8B949E)),
           constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
@@ -266,18 +254,22 @@ class _BoardScreenState extends State<BoardScreen> with AutomaticKeepAliveClient
             padding: EdgeInsets.zero,
           ),
 
-          SizedBox(
-            width: 32,
-            child: Center(
-              child: Text(
-                '$_viewingArea',
-                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-              ),
+          PopupMenuButton<int>(
+            tooltip: 'Elegir área',
+            initialValue: _viewingArea,
+            onSelected: (area) => setState(() => _viewingArea = area),
+            itemBuilder: (_) => List.generate(
+              _maxArea,
+              (index) => PopupMenuItem(value: index + 1, child: Text('Área ${index + 1}')),
+            ),
+            child: SizedBox(
+              width: 32,
+              child: Center(child: Text('$_viewingArea', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold))),
             ),
           ),
 
           IconButton(
-            onPressed: _viewingArea < 11 ? () => setState(() => _viewingArea++) : null,
+            onPressed: _viewingArea < _maxArea ? () => setState(() => _viewingArea++) : null,
             icon: const Text('>', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF2EA043))),
             constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
             padding: EdgeInsets.zero,
@@ -445,7 +437,7 @@ class _BoardScreenState extends State<BoardScreen> with AutomaticKeepAliveClient
         return;
       }
 
-      if (newCol > 6 && _shipArea < 11) {
+      if (newCol > 6 && _shipArea < _maxArea) {
         _shipArea++;
         _viewingArea = _shipArea;
         _shipCol = 1;
@@ -1236,16 +1228,17 @@ class _BoardScreenState extends State<BoardScreen> with AutomaticKeepAliveClient
   }
 
   void _showDensityDialog() {
+    final area = _viewingArea;
     showDialog(
       context: context,
       builder: (ctx) => SimpleDialog(
-        title: Text('Densidad área $_viewingArea'),
+        title: Text('Densidad área $area'),
         children: [
           for (final density in AreaDensity.values)
             SimpleDialogOption(
               onPressed: () {
                 setState(() {
-                  _areaDensity[_viewingArea] = density;
+                  _areaDensity[area] = density;
                   _notifyChanged();
                 });
                 Navigator.pop(ctx);
@@ -1255,7 +1248,7 @@ class _BoardScreenState extends State<BoardScreen> with AutomaticKeepAliveClient
           SimpleDialogOption(
             onPressed: () {
               setState(() {
-                _areaDensity.remove(_viewingArea);
+                _areaDensity.remove(area);
                 _notifyChanged();
               });
               Navigator.pop(ctx);
